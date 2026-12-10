@@ -44,6 +44,7 @@ command.
 **-6**
 
 > Select IPv6 test group when not using
+> **-i**
 > or
 > **-g**.
 > For an example, see below.
