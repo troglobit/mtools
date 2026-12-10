@@ -18,6 +18,9 @@
  * 
  */
 
+#include <poll.h>
+#include <time.h>
+
 #include "common.h"
 
 #define MAXIP     16
@@ -27,9 +30,10 @@ static int usage(int rc)
 {
 	printf("\
 Usage: mreceive [-46hnv] [-g GROUP] [-i ADDR] ... [-i ADDR] [-I INTERFACE]\n\
-                [-p PORT] [-s ADDR]\n\
+                [-c NUM] [-p PORT] [-s ADDR] [-w SEC]\n\
 \n\
   -4 | -6      Select IPv4 or IPv6, use with -I, when -i is not used\n\
+  -c NUM       Exit after receiving NUM packets.  Default: receive forever\n\
   -g GROUP     IP multicast group address to listen to.\n\
                Default for IPv4: 224.1.1.1, IPv6: ff2e::1\n\
   -h           This help text.\n\
@@ -42,7 +46,10 @@ Usage: mreceive [-46hnv] [-g GROUP] [-i ADDR] ... [-i ADDR] [-I INTERFACE]\n\
   -p PORT      UDP port number used in the multicast packets.  Default: 4444\n\
   -q           Quiet, don't print every received packet, errors still printed\n\
   -s ADDRESS   Source IP address for source-specific filtering (SSM)\n\
-  -v           Print version information.\n\n");
+  -v           Print version information.\n\
+  -w SEC       Exit after SEC seconds, decimals allowed, with status 1 unless\n\
+               the NUM packets of -c, or without -c at least one packet, were\n\
+               received\n\n");
 
 	return rc;
 }
@@ -53,18 +60,24 @@ int main(int argc, char *argv[])
 	inet_addr_t ifaddr[MAXIP];
 	size_t num_ifaddr = 0;
 	char msg[BUFSIZE];
+	struct timespec start;
+	int opt_wait = 0;	/* msec */
 	int starttime;
 	int prev = 0;
 	int ret, c;
+	int num;
 	int sd;
 
-	while ((c = getopt(argc, argv, "46g:hi:I:np:qs:v")) != EOF) {
+	while ((c = getopt(argc, argv, "46c:g:hi:I:np:qs:vw:")) != EOF) {
 		switch (c) {
 		case '4':
 			opt_family = AF_INET; /* for completeness */
 			break;
 		case '6':
 			opt_family = AF_INET6;
+			break;
+		case 'c':
+			opt_count = atoi(optarg);
 			break;
 		case 'g':
 			group_addr = optarg;
@@ -117,6 +130,13 @@ int main(int argc, char *argv[])
 		case 'v':
 			printf("mreceive version %s\n", VERSION);
 			return 0;
+		case 'w':
+			opt_wait = atof(optarg) * 1000;
+			if (opt_wait < 1) {
+				fprintf(stderr, "Invalid time %s\n", optarg);
+				exit(1);
+			}
+			break;
 		default:
 			fprintf(stderr, "wrong parameters!\n\n");
 			return usage(1);
@@ -158,12 +178,26 @@ int main(int argc, char *argv[])
 
 	logit("Now receiving from multicast group: [%s]:%d\n", group_addr, group_port);
 
-	for (int i = 0;; i++) {
+	if (opt_wait > 0)
+		clock_gettime(CLOCK_MONOTONIC, &start);
+
+	for (num = 0; !opt_count || num < opt_count; num++) {
 		char from_buf[INET_ADDRSTR_LEN];
 		inet_addr_t from = group;
 		static int counter = 1;
 		const char *from_str;
 		socklen_t len;
+
+		if (opt_wait > 0) {
+			struct pollfd pfd = { .fd = sd, .events = POLLIN };
+			struct timespec now;
+			long left;
+
+			clock_gettime(CLOCK_MONOTONIC, &now);
+			left = opt_wait - (now.tv_sec - start.tv_sec) * 1000 - (now.tv_nsec - start.tv_nsec) / 1000000;
+			if (left <= 0 || poll(&pfd, 1, left) <= 0)
+				break;
+		}
 
 		/* receive from the multicast address */
 		len = inet_addrlen(&from);
@@ -184,7 +218,7 @@ int main(int argc, char *argv[])
 			struct timeval tv;
 
 			gettimeofday(&tv, NULL);
-			if (i == 0)
+			if (num == 0)
 				/* 500 to adjust for already executed instructions */
 				starttime = tv.tv_sec * 1000000 + tv.tv_usec - 500;
 
@@ -210,7 +244,9 @@ int main(int argc, char *argv[])
 		counter++;
 	}
 
-	return 0;
+	logit("Received %d messages\n", num);
+
+	return num < (opt_count ? opt_count : 1);
 }
 
 /**

@@ -4,6 +4,15 @@ Change Log
 All relevant changes are documented in this file.
 
 
+[UNRELEASED][]
+--------------
+
+### Changes
+- Add `-c NUM` and `-w SEC` to `mreceive`: exit after NUM packets, or
+  after SEC seconds with status 1 if they did not arrive.  For scripts
+  that verify multicast forwarding
+
+
 [v3.2][] - 2024-12-03
 ---------------------
 
@@ -72,6 +81,7 @@ Virginia](http://www.cs.virginia.edu/~mngroup/software/).
 - Tested on Ubuntu Linux 14.04 (Amd64) and FreeBSD (Amd64)
 
 
+[UNRELEASED]: https://github.com/troglobit/mtools/compare/v3.2...HEAD
 [v3.2]: https://github.com/troglobit/mtools/compare/v3.1...v3.2
 [v3.1]: https://github.com/troglobit/mtools/compare/v3.0...v3.1
 [v3.0]: https://github.com/troglobit/mtools/compare/v2.3...v3.0

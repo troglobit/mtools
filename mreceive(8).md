@@ -8,6 +8,7 @@ MSEND(8) - System Manager's Manual (smm)
 
 **mreceive**
 \[**-46hnvq**]
+\[**-c**&nbsp;*NUM*]
 \[**-g**&nbsp;*GROUP*]
 \[**-i**&nbsp;*ADDRESS*]
 \[...]
@@ -15,6 +16,7 @@ MSEND(8) - System Manager's Manual (smm)
 \[**-I**&nbsp;*INTERFACE*]
 \[**-p**&nbsp;*PORT*]
 \[**-s**&nbsp;*ADDRESS*]
+\[**-w**&nbsp;*SEC*]
 
 # DESCRIPTION
 
@@ -45,6 +47,14 @@ command.
 > or
 > **-g**.
 > For an example, see below.
+
+**-c** *NUM*
+
+> Exit after receiving
+> *NUM*
+> packets.  By default,
+> **mreceive**
+> receives until it is stopped.
 
 **-s** *ADDRESS*
 
@@ -96,6 +106,20 @@ command.
 **-v**
 
 > Print version information.
+
+**-w** *SEC*
+
+> Exit after
+> *SEC*
+> seconds, decimals allowed.  The exit status is 0 if the
+> *NUM*
+> packets of
+> **-c**
+> were received by then, or without
+> **-c**
+> at least one packet, otherwise 1.  For use in scripts:
+
+> > mreceive -q -I eth0 -g 225.1.2.3 -c 3 -w 5 || echo "No multicast"
 
 **-h**
 

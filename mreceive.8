@@ -12,6 +12,7 @@
 .Sh SYNOPSIS
 .Nm
 .Op Fl 46hnvq
+.Op Fl c Ar NUM
 .Op Fl g Ar GROUP
 .Op Fl i Ar ADDRESS
 .Op ...
@@ -19,6 +20,7 @@
 .Op Fl I Ar INTERFACE
 .Op Fl p Ar PORT
 .Op Fl s Ar ADDRESS
+.Op Fl w Ar SEC
 .Sh DESCRIPTION
 Join a multicast group specified by the
 .Fl g
@@ -44,6 +46,12 @@ Select IPv6 test group when not using
 or
 .Fl g .
 For an example, see below.
+.It Fl c Ar NUM
+Exit after receiving
+.Ar NUM
+packets.  By default,
+.Nm
+receives until it is stopped.
 .It Fl s Ar ADDRESS
 Optional source IP address for source-specific filtering (SSM).  By
 default,
@@ -79,6 +87,19 @@ with the
 option.
 .It Fl v
 Print version information.
+.It Fl w Ar SEC
+Exit after
+.Ar SEC
+seconds, decimals allowed.  The exit status is 0 if the
+.Ar NUM
+packets of
+.Fl c
+were received by then, or without
+.Fl c
+at least one packet, otherwise 1.  For use in scripts:
+.Bd -literal -offset indent
+mreceive -q -I eth0 -g 225.1.2.3 -c 3 -w 5 || echo "No multicast"
+.Ed
 .It Fl h
 Print the command usage.
 .El
