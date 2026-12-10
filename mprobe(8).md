@@ -10,6 +10,7 @@ MPROBE(8) - System Manager's Manual (smm)
 \[**-46hqRv**]
 \[**-c**&nbsp;*NUM*]
 \[**-g**&nbsp;*GROUP*]
+\[**-i**&nbsp;*ADDRESS*]
 **-I**&nbsp;*INTERFACE*
 \[**-P**&nbsp;*PERIOD*]
 \[**-Q**&nbsp;*SEC*]
@@ -29,8 +30,12 @@ on an interface, the way a querier or a host would, to test multicast
 routers, proxies and snooping switches.  The default is a general
 query.
 
-The messages are sent from the address of the interface, the link-local
-address for IPv6, with TTL 1 and the Router Alert option.
+The messages are sent with TTL 1 and the Router Alert option, from the
+address of the interface, the link-local address for IPv6.  With
+**-i**
+they are sent from any other address, for example as a proxy query from
+0\.0.0.0, or as a report from a host that does not exist.
+
 **mprobe**
 needs root privileges, or
 `CAP_NET_RAW`.
@@ -62,6 +67,17 @@ what comes back.
 **-h**
 
 > Print the command usage.
+
+**-i** *ADDRESS*
+
+> The address to send from.  It does not have to be an address of this
+> host.  Use 0.0.0.0 for an IGMP proxy query, RFC 4541.  The message is
+> then sent on the link layer, so
+> *INTERFACE*
+> must be an Ethernet interface.
+
+> A host answers an MLD query only if it comes from a link-local address,
+> so a query from :: gets no answer.
 
 **-I** *INTERFACE*
 
@@ -146,6 +162,11 @@ Act as querier, then as a host that joins and leaves a group:
 	Sent IGMP v3 report to 224.0.0.22 on eth0
 	# mprobe -I eth0 -g 225.1.2.3 -V 2 leave
 	Sent IGMP v2 leave to 224.0.0.2 on eth0
+
+Send a proxy query, as an IGMP snooping switch would:
+
+	# mprobe -I eth0 -i 0.0.0.0
+	Sent IGMP v3 query to 224.0.0.1 on eth0 from 0.0.0.0
 
 Ask the multicast routers on an IPv6 link to announce themselves:
 
