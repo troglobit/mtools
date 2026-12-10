@@ -20,9 +20,9 @@ snooping switches.
 ## SYNOPSIS
 
 	msend [-46hnqv] [-c num] [-g group] [-p port] [-join] [-t TTL] [-i address]
-	      [-I interface] [-P period] [-text "text"]
-	mreceive [-46hnqv] [-s source ] [-g group] [-p port] [-i ip] ... [-i ip]
-	      [-I interface]
+	      [-I interface] [-P period] [-r num] [-text "text"] [-w sec]
+	mreceive [-46hnqrv] [-s source ] [-g group] [-p port] [-i ip] ... [-i ip]
+	      [-I interface] [-c num] [-w sec]
 
 ## DESCRIPTION
 
@@ -52,7 +52,8 @@ group:port combination by the `msend` command.
 
 - `-c NUM`
 
-  Number of packets to send, default: unlimited.
+  Number of packets to send, or for `mreceive` to receive before it
+  exits, default: unlimited.
 
 * `-s SOURCE`
 
@@ -103,6 +104,19 @@ group:port combination by the `msend` command.
 
   Quiet mode, don't print sending or receiving messages.  Errors are
   still printed.
+
+* `-r`, `-r NUM`
+
+  `mreceive -r` replies to the sender of every packet.  `msend -r NUM`
+  expects NUM such replies and exits with status 1 if fewer arrive.
+  This verifies the path in both directions.
+
+* `-w SEC`
+
+  For `mreceive`, exit after SEC seconds, with status 1 unless the
+  packets of `-c`, or at least one packet, arrived.  For `msend`, the
+  time to wait for the replies of `-r` after the last packet.  SEC may
+  have decimals.
 
 * `-text "text"`
 

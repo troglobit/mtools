@@ -20,14 +20,22 @@
  * 
  */
 
+#include <poll.h>
+#include <time.h>
+
 #include "common.h"
+
+static int opt_replies;		/* -r, replies to expect from mreceive -r */
+static int opt_wait = 1000;	/* -w, msec to wait for them after the last message */
+static int replies;
 
 
 static int usage(int rc)
 {
 	printf("\
 Usage:  msend [-46hnv] [-c NUM] [-g GROUP] [-p PORT] [-join] [-i ADDRESS]\n\
-	      [-I INTERFACE] [-P PERIOD] [-t TTL] [-text \"text\"]\n\
+	      [-I INTERFACE] [-P PERIOD] [-r NUM] [-t TTL] [-text \"text\"]\n\
+	      [-w SEC]\n\
 \n\
   -4 | -6      Select IPv4 or IPv6, use with -I, when -i is not used\n\
   -c NUM       Number of packets to send. Default: send indefinitely\n\
@@ -43,13 +51,17 @@ Usage:  msend [-46hnv] [-c NUM] [-g GROUP] [-p PORT] [-join] [-i ADDRESS]\n\
   -n           Encode -text argument as a number instead of a string.\n\
   -p PORT      UDP port number used in the multicast packets.  Default: 4444\n\
   -P PERIOD    Interval in milliseconds between packets.  Default 1000 msec\n\
-  -q           Quiet, don't print 'Sedning msg ...' for every packet\n\
+  -q           Quiet, don't print 'Sending msg ...' for every packet\n\
+  -r NUM       Expect NUM replies from receivers started with 'mreceive -r'.\n\
+               Exit with status 1 if fewer arrive.  Use with -c\n\
   -t TTL       The TTL value (1-255) used in the packets.  You must set\n\
                this higher if you want to route the traffic, otherwise\n\
                the first router will drop the packets!  Default: 1\n\
   -text \"text\" Specify a string to use as payload in the packets, also\n\
                displayed by the mreceive command.  Default: empty\n\
-  -v           Print version information.\n\n");
+  -v           Print version information.\n\
+  -w SEC       Time to wait for replies after the last packet, decimals\n\
+               allowed.  Default: 1\n\n");
 
 	return rc;
 }
@@ -71,6 +83,48 @@ static int do_send(int sd, inet_addr_t *to, char *msg, size_t len, int isnum)
 	return counter++;
 }
 
+/* Count the replies that arrive within @timeout msec, stop early when all are in */
+static void collect(int sd, int timeout)
+{
+	struct timespec then, now;
+
+	clock_gettime(CLOCK_MONOTONIC, &then);
+	while (replies < opt_replies) {
+		struct pollfd pfd = { .fd = sd, .events = POLLIN };
+		char buf[BUFSIZE + sizeof(REPLY)], str[INET_ADDRSTR_LEN];
+		inet_addr_t from;
+		socklen_t len = sizeof(from);
+		int left, num;
+
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		left = timeout - (now.tv_sec - then.tv_sec) * 1000 - (now.tv_nsec - then.tv_nsec) / 1000000;
+		if (poll(&pfd, 1, left > 0 ? left : 0) <= 0)
+			break;
+
+		num = recvfrom(sd, buf, sizeof(buf) - 1, 0, (struct sockaddr *)&from, &len);
+		if (num < 0)
+			break;
+		buf[num] = 0;
+		if (strncmp(buf, REPLY, strlen(REPLY)))
+			continue;
+
+		replies++;
+		logit("Reply %d from [%s]:%d: %s\n", replies, inet_address(&from, str, sizeof(str)),
+		      ntohs(inet_port(&from)), buf + strlen(REPLY));
+	}
+}
+
+static int finish(int sd)
+{
+	if (!opt_replies)
+		return 0;
+
+	collect(sd, opt_wait);
+	logit("Received %d replies\n", replies);
+
+	return replies < opt_replies;
+}
+
 int main(int argc, char *argv[])
 {
 	static struct option opts[] = {
@@ -82,7 +136,7 @@ int main(int argc, char *argv[])
 	char msg[BUFSIZE] = { 0 };
 	int ret, c, sd;
 
-	while ((c = getopt_long_only(argc, argv, "46c:g:hi:I:jnp:P:qt:T:v", opts, NULL)) != EOF) {
+	while ((c = getopt_long_only(argc, argv, "46c:g:hi:I:jnp:P:qr:t:T:vw:", opts, NULL)) != EOF) {
 		switch (c) {
 		case '4':
 			opt_family = AF_INET; /* for completeness */
@@ -131,6 +185,9 @@ int main(int argc, char *argv[])
 		case 'q':
 			opt_verbose = 0;
 			break;
+		case 'r':
+			opt_replies = atoi(optarg);
+			break;
 		case 't':
 			opt_ttl = atoi(optarg);
 			break;
@@ -140,6 +197,9 @@ int main(int argc, char *argv[])
 		case 'v':
 			printf("msend version %s\n", VERSION);
 			return 0;
+		case 'w':
+			opt_wait = atof(optarg) * 1000;
+			break;
 		default:
 			fprintf(stderr, "wrong parameters!\n\n");
 			return usage(1);
@@ -239,9 +299,9 @@ int main(int argc, char *argv[])
 
 			if (ret == opt_count)
 				break;
+			if (opt_replies)
+				collect(sd, 0);
 		}
-
-		return 0;
 	} else {
 		for (int i = 0; i < opt_count; i++) {
 			do_send(sd, &group, msg, sizeof(msg), opt_isnum);
@@ -249,7 +309,7 @@ int main(int argc, char *argv[])
 		}
 	}
 
-	return 0;
+	return finish(sd);
 }
 
 /**

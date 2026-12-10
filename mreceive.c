@@ -29,7 +29,7 @@
 static int usage(int rc)
 {
 	printf("\
-Usage: mreceive [-46hnv] [-g GROUP] [-i ADDR] ... [-i ADDR] [-I INTERFACE]\n\
+Usage: mreceive [-46hnrv] [-g GROUP] [-i ADDR] ... [-i ADDR] [-I INTERFACE]\n\
                 [-c NUM] [-p PORT] [-s ADDR] [-w SEC]\n\
 \n\
   -4 | -6      Select IPv4 or IPv6, use with -I, when -i is not used\n\
@@ -45,6 +45,7 @@ Usage: mreceive [-46hnv] [-g GROUP] [-i ADDR] ... [-i ADDR] [-I INTERFACE]\n\
                a string of characters.  Use this with `msend -n`\n\
   -p PORT      UDP port number used in the multicast packets.  Default: 4444\n\
   -q           Quiet, don't print every received packet, errors still printed\n\
+  -r           Reply to the sender of every packet, for `msend -r`\n\
   -s ADDRESS   Source IP address for source-specific filtering (SSM)\n\
   -v           Print version information.\n\
   -w SEC       Exit after SEC seconds, decimals allowed, with status 1 unless\n\
@@ -59,16 +60,19 @@ int main(int argc, char *argv[])
 	inet_addr_t *source = NULL, group;
 	inet_addr_t ifaddr[MAXIP];
 	size_t num_ifaddr = 0;
-	char msg[BUFSIZE];
+	char pkt[sizeof(REPLY) + BUFSIZE] = REPLY;
+	char *msg = pkt + strlen(REPLY);
 	struct timespec start;
 	int opt_wait = 0;	/* msec */
+	int opt_reply = 0;
+	int reply_sd = -1;
 	int starttime;
 	int prev = 0;
 	int ret, c;
 	int num;
 	int sd;
 
-	while ((c = getopt(argc, argv, "46c:g:hi:I:np:qs:vw:")) != EOF) {
+	while ((c = getopt(argc, argv, "46c:g:hi:I:np:qrs:vw:")) != EOF) {
 		switch (c) {
 		case '4':
 			opt_family = AF_INET; /* for completeness */
@@ -112,6 +116,9 @@ int main(int argc, char *argv[])
 			break;
 		case 'q':
 			opt_verbose = 0;
+			break;
+		case 'r':
+			opt_reply = 1;
 			break;
 		case 's':
 			if (source) {
@@ -176,6 +183,15 @@ int main(int argc, char *argv[])
 	if (ret)
 		exit(1);
 
+	/* replies are not sent from the socket bound to the group */
+	if (opt_reply) {
+		reply_sd = socket(group.ss_family, SOCK_DGRAM, 0);
+		if (reply_sd < 0) {
+			perror("socket");
+			exit(1);
+		}
+	}
+
 	logit("Now receiving from multicast group: [%s]:%d\n", group_addr, group_port);
 
 	if (opt_wait > 0)
@@ -201,7 +217,7 @@ int main(int argc, char *argv[])
 
 		/* receive from the multicast address */
 		len = inet_addrlen(&from);
-		ret = recvfrom(sd, msg, sizeof(msg), 0, (struct sockaddr *)&from, &len);
+		ret = recvfrom(sd, msg, BUFSIZE, 0, (struct sockaddr *)&from, &len);
 		if (ret < 0) {
 			perror("recvfrom");
 			exit(1);
@@ -212,6 +228,9 @@ int main(int argc, char *argv[])
 			perror("inet_ntop");
 			exit(1);
 		}
+
+		if (opt_reply && sendto(reply_sd, pkt, strlen(REPLY) + ret, 0, (struct sockaddr *)&from, len) < 0)
+			perror("Failed sending reply");
 
 		if (opt_isnum) {
 			int now, curr = atoi(msg);

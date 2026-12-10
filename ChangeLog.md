@@ -15,6 +15,9 @@ All relevant changes are documented in this file.
   - `-w SEC` listens for the answer, exit status 1 if none came
   - `mprobe listen` prints the messages seen on the link, a query with
     its max response time, and marks the ones without Router Alert
+- Add `-r` to `mreceive`, it replies to the sender of every packet, and
+  `-r NUM` to `msend`, it expects NUM replies and exits with status 1 if
+  fewer arrive.  Verifies a multicast path in both directions
 - Add `-c NUM` and `-w SEC` to `mreceive`: exit after NUM packets, or
   after SEC seconds with status 1 if they did not arrive.  For scripts
   that verify multicast forwarding

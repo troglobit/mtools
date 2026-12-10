@@ -19,8 +19,10 @@
 .Op Fl I Ar INTERFACE
 .Op Fl p Ar PORT
 .Op Fl P Ar PERIOD
+.Op Fl r Ar NUM
 .Op Fl t Ar TTL
 .Op Fl text Ar 'text'
+.Op Fl w Ar SEC
 .Sh DESCRIPTION
 Continuously send UDP packets to the multicast group specified by the
 .Fl g
@@ -75,6 +77,22 @@ The default value is 1000 milliseconds.
 .It Fl q
 Quiet mode, do not log to stdout every time a message is successfully
 sent.  Errors are stil logged.
+.It Fl r Ar NUM
+Expect
+.Ar NUM
+replies from receivers started with
+.Nm mreceive
+.Fl r ,
+which answer every packet.  The exit status is 1 if fewer arrive.  This
+verifies the path in both directions, use it with
+.Fl c :
+.Bd -literal -offset indent
+msend -q -I eth0 -g 225.1.2.3 -t 3 -c 10 -r 8 || echo "No route"
+.Ed
+.It Fl w Ar SEC
+Time to wait for the replies of
+.Fl r
+after the last packet, decimals allowed, default 1 second.
 .It Fl text Ar 'text'
 Specify a message text which is sent as the payload of the packets and
 is displayed by the

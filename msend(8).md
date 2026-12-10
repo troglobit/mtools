@@ -15,8 +15,10 @@ MSEND(8) - System Manager's Manual (smm)
 \[**-I**&nbsp;*INTERFACE*]
 \[**-p**&nbsp;*PORT*]
 \[**-P**&nbsp;*PERIOD*]
+\[**-r**&nbsp;*NUM*]
 \[**-t**&nbsp;*TTL*]
 \[**-text**&nbsp;*'text'*]
+\[**-w**&nbsp;*SEC*]
 
 # DESCRIPTION
 
@@ -94,6 +96,25 @@ options.
 
 > Quiet mode, do not log to stdout every time a message is successfully
 > sent.  Errors are stil logged.
+
+**-r** *NUM*
+
+> Expect
+> *NUM*
+> replies from receivers started with
+> **mreceive**
+> **-r**,
+> which answer every packet.  The exit status is 1 if fewer arrive.  This
+> verifies the path in both directions, use it with
+> **-c**:
+
+> > msend -q -I eth0 -g 225.1.2.3 -t 3 -c 10 -r 8 || echo "No route"
+
+**-w** *SEC*
+
+> Time to wait for the replies of
+> **-r**
+> after the last packet, decimals allowed, default 1 second.
 
 **-text** *'text'*
 

@@ -7,7 +7,7 @@ MSEND(8) - System Manager's Manual (smm)
 # SYNOPSIS
 
 **mreceive**
-\[**-46hnvq**]
+\[**-46hnrvq**]
 \[**-c**&nbsp;*NUM*]
 \[**-g**&nbsp;*GROUP*]
 \[**-i**&nbsp;*ADDRESS*]
@@ -103,6 +103,13 @@ command.
 > with the
 > **-n**
 > option.
+
+**-r**
+
+> Reply to the sender of every packet, for
+> **msend**
+> **-r**,
+> which counts the replies to verify the path in both directions.
 
 **-v**
 

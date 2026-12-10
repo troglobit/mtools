@@ -11,7 +11,7 @@
 .Nd receive UDP multicast messages and display them
 .Sh SYNOPSIS
 .Nm
-.Op Fl 46hnvq
+.Op Fl 46hnrvq
 .Op Fl c Ar NUM
 .Op Fl g Ar GROUP
 .Op Fl i Ar ADDRESS
@@ -85,6 +85,11 @@ characters.  This option should be given when running
 with the
 .Fl n
 option.
+.It Fl r
+Reply to the sender of every packet, for
+.Nm msend
+.Fl r ,
+which counts the replies to verify the path in both directions.
 .It Fl v
 Print version information.
 .It Fl w Ar SEC

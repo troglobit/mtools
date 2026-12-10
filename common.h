@@ -21,6 +21,7 @@
 
 #define LOOPMAX        20
 #define BUFSIZE        1024
+#define REPLY          "re: "	/* mreceive -r prefixes its replies with this */
 
 #ifndef strlcpy			/* older glibc systems */
 #define strlcpy strncpy
