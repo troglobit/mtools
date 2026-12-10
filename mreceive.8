@@ -84,7 +84,8 @@ characters.  This option should be given when running
 .Nm msend
 with the
 .Fl n
-option.
+option.  A lost, duplicate or reordered message then gives exit status
+1, counted from message number 1.
 .It Fl r
 Reply to the sender of every packet, for
 .Nm msend

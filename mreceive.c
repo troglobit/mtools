@@ -42,7 +42,8 @@ Usage: mreceive [-46hnrv] [-g GROUP] [-i ADDR] ... [-i ADDR] [-I INTERFACE]\n\
   -I INTERFACE The interface on which to receive. Can be specified as an\n\
                alternative to -i.\n\
   -n           Interpret the contents of the message as a number instead of\n\
-               a string of characters.  Use this with `msend -n`\n\
+               a string of characters.  Use this with `msend -n`.  A lost,\n\
+               duplicate or reordered message gives exit status 1\n\
   -p PORT      UDP port number used in the multicast packets.  Default: 4444\n\
   -q           Quiet, don't print every received packet, errors still printed\n\
   -r           Reply to the sender of every packet, for `msend -r`\n\
@@ -68,6 +69,7 @@ int main(int argc, char *argv[])
 	int reply_sd = -1;
 	int starttime;
 	int prev = 0;
+	int lost = 0;
 	int ret, c;
 	int num;
 	int sd;
@@ -246,15 +248,18 @@ int main(int argc, char *argv[])
 			      now / 1000000, (now % 1000000) / 1000, curr);
 
 			if (curr > prev + 1) {
+				lost += curr - prev - 1;
 				if (prev + 1 == curr - 1)
 					printf("****************\nMessage not received: %d\n****************\n", prev + 1);
 				else
 					printf("****************\nMessages not received: %d to %d\n****************\n",
 					       prev + 1, curr - 1);
 			}
-			if (curr == prev)
+			if (curr == prev) {
+				lost++;
 				printf("Duplicate message received: %d\n", curr);
-			if (curr < prev)
+			}
+			if (curr < prev && ++lost)
 				printf("****************\nGap detected: %d from %d\n****************\n", curr, prev);
 			prev = curr;
 		} else {
@@ -265,7 +270,7 @@ int main(int argc, char *argv[])
 
 	logit("Received %d messages\n", num);
 
-	return num < (opt_count ? opt_count : 1);
+	return lost || num < (opt_count ? opt_count : 1);
 }
 
 /**

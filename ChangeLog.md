@@ -18,6 +18,8 @@ All relevant changes are documented in this file.
 - Add `-r` to `mreceive`, it replies to the sender of every packet, and
   `-r NUM` to `msend`, it expects NUM replies and exits with status 1 if
   fewer arrive.  Verifies a multicast path in both directions
+- `mreceive -n` exits with status 1 if a message was lost, duplicated or
+  reordered
 - Add `-c NUM` and `-w SEC` to `mreceive`: exit after NUM packets, or
   after SEC seconds with status 1 if they did not arrive.  For scripts
   that verify multicast forwarding

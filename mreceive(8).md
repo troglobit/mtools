@@ -102,7 +102,8 @@ command.
 > **msend**
 > with the
 > **-n**
-> option.
+> option.  A lost, duplicate or reordered message then gives exit status
+> 1, counted from message number 1.
 
 **-r**
 
