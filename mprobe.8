@@ -4,11 +4,12 @@
 .Os
 .Sh NAME
 .Nm mprobe
-.Nd send IGMP, MLD and multicast router discovery messages
+.Nd send and listen for IGMP, MLD and multicast router discovery messages
 .Sh SYNOPSIS
 .Nm
 .Op Fl 46hqRv
 .Op Fl c Ar NUM
+.Op Fl e Ar TYPE
 .Op Fl g Ar GROUP
 .Op Fl i Ar ADDRESS
 .Fl I Ar INTERFACE
@@ -19,6 +20,7 @@
 .Op ...
 .Op Fl s Ar ADDRESS
 .Op Fl V Ar VER
+.Op Fl w Ar SEC
 .Op Ar TYPE
 .Sh DESCRIPTION
 .Nm
@@ -38,8 +40,15 @@ they are sent from any other address, for example as a proxy query from
 needs root privileges, or
 .Dv CAP_NET_RAW .
 .Pp
-It only sends.  Use a packet sniffer, or the router under test, to see
-what comes back.
+With
+.Fl w
+it then listens for the answer, and the exit status tells if one came.
+The type
+.Cm listen
+sends nothing, it prints the messages seen on the link: the time since
+start, the sender, the destination and the message.  A query is printed with its max
+response time, and a message without the Router Alert option is marked.
+Listening is done on the link layer, on an Ethernet interface.
 .Sh OPTIONS
 .Bl -tag -width Ds
 .It Fl 4
@@ -49,10 +58,24 @@ Send MLD, when no group is given.  With
 .Fl g
 the group selects the protocol.
 .It Fl c Ar NUM
-Number of messages to send, default 1.
+Number of messages to send, default 1.  With
+.Cm listen
+the number of messages to wait for.
+.It Fl e Ar TYPE
+Listen for messages of this type only.  The default is the usual answer
+to what was sent: a report to a query, a query to a leave and an advert
+to a solicit.  A report, advert and term have no usual answer, so with
+them
+.Fl w
+requires
+.Fl e .
+With
+.Cm listen
+the default is any type.
 .It Fl g Ar GROUP
 The multicast group of a report or leave.  For a query it makes the
-query group-specific, without it the query is a general query.
+query group-specific, without it the query is a general query.  When
+listening, only messages for this group are counted.
 .It Fl h
 Print the command usage.
 .It Fl i Ar ADDRESS
@@ -75,7 +98,11 @@ The query interval a query announces, in the QQIC field of IGMPv3 and
 MLDv2, default 125.
 .It Fl r Ar SEC
 Max response time of a query, in seconds with decimals.  Default 10, and
-1 for a group-specific query.
+1 for a group-specific query, but with
+.Fl w
+no more than half the time to listen, so the answers arrive before
+.Nm
+exits.
 .It Fl R
 Send without the Router Alert option.
 .It Fl s Ar ADDRESS
@@ -87,6 +114,23 @@ Print version information.
 .It Fl V Ar VER
 Protocol version: 1, 2 or 3 for IGMP and 1 or 2 for MLD.  The default
 is the latest.
+.It Fl w Ar SEC
+Listen for
+.Ar SEC
+seconds after sending, decimals allowed, and print the messages heard
+from other hosts.  The exit status is 1 if there were none.  Hosts wait
+up to the max response time before they answer, see
+.Fl r .
+.Pp
+With
+.Cm listen
+this is the time to wait for the
+.Ar NUM
+messages of
+.Fl c ,
+or without
+.Fl c
+for at least one.  The default is to listen forever.
 .El
 .Sh TYPES
 .Bl -tag -width "solicit"
@@ -108,6 +152,11 @@ Multicast router solicitation, RFC 4286.
 Multicast router advertisement, RFC 4286.
 .It Cm term
 Multicast router termination, RFC 4286.
+.It Cm listen
+Send nothing, print the messages seen on the link, also those this host
+sends.  Each line has the time since start in seconds, the sender, the
+destination and the message.  Every group record of an IGMPv3 or MLDv2 report is a
+message of its own, a report or a leave.
 .El
 .Sh EXAMPLE
 Act as querier, then as a host that joins and leaves a group:
@@ -118,6 +167,21 @@ Sent IGMP v3 query to 224.0.0.1 on eth0
 Sent IGMP v3 report to 224.0.0.22 on eth0
 # mprobe -I eth0 -g 225.1.2.3 -V 2 leave
 Sent IGMP v2 leave to 224.0.0.2 on eth0
+.Ed
+.Pp
+Ask who is a member of any group, and wait two seconds for the answers:
+.Bd -literal -offset left
+# mprobe -I eth0 -w 2
+Sent IGMP v3 query to 224.0.0.1 on eth0
+   0.874  10.0.0.2 > 224.0.0.22     IGMP v3 report 225.1.2.3, exclude {}
+Heard 1 messages
+.Ed
+.Pp
+In a script, check that a router queries the group when a host leaves
+it, and that it sends at least two general queries in 30 seconds:
+.Bd -literal -offset left
+mprobe -q -I eth0 -g 225.1.2.3 -V 2 -w 2 leave || echo "No query"
+mprobe -q -I eth0 -c 2 -w 30 -e query listen   || echo "No querier"
 .Ed
 .Pp
 Send a proxy query, as an IGMP snooping switch would:

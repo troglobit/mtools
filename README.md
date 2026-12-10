@@ -5,8 +5,9 @@ Multimedia Networks Group][1], with added IPv6 and optional SSM support.
 
 The tools [`msend(8)`](msend(8).md) and [`mreceive(8)`](mreceive(8).md)
 can be particulary useful when debugging multicast setups.  A third
-tool, [`mprobe(8)`](mprobe(8).md), sends IGMP, MLD and multicast router
-discovery messages, to test routers, proxies and snooping switches.
+tool, [`mprobe(8)`](mprobe(8).md), sends and listens for IGMP, MLD and
+multicast router discovery messages, to test routers, proxies and
+snooping switches.
 
 > Remember, when routing multicast, always check the TTL!
 
@@ -14,7 +15,7 @@ discovery messages, to test routers, proxies and snooping switches.
 
 * `msend` - send UDP messages to a multicast group
 * `mreceive` - receive UDP multicast messages and display them
-* `mprobe` - send IGMP, MLD and multicast router discovery messages
+* `mprobe` - send and listen for IGMP, MLD and multicast router discovery messages
 
 ## SYNOPSIS
 

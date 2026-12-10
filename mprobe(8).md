@@ -2,13 +2,14 @@ MPROBE(8) - System Manager's Manual (smm)
 
 # NAME
 
-**mprobe** - send IGMP, MLD and multicast router discovery messages
+**mprobe** - send and listen for IGMP, MLD and multicast router discovery messages
 
 # SYNOPSIS
 
 **mprobe**
 \[**-46hqRv**]
 \[**-c**&nbsp;*NUM*]
+\[**-e**&nbsp;*TYPE*]
 \[**-g**&nbsp;*GROUP*]
 \[**-i**&nbsp;*ADDRESS*]
 **-I**&nbsp;*INTERFACE*
@@ -19,6 +20,7 @@ MPROBE(8) - System Manager's Manual (smm)
 \[...]
 \[**-s**&nbsp;*ADDRESS*]
 \[**-V**&nbsp;*VER*]
+\[**-w**&nbsp;*SEC*]
 \[*TYPE*]
 
 # DESCRIPTION
@@ -40,8 +42,15 @@ they are sent from any other address, for example as a proxy query from
 needs root privileges, or
 `CAP_NET_RAW`.
 
-It only sends.  Use a packet sniffer, or the router under test, to see
-what comes back.
+With
+**-w**
+it then listens for the answer, and the exit status tells if one came.
+The type
+**listen**
+sends nothing, it prints the messages seen on the link: the time since
+start, the sender, the destination and the message.  A query is printed with its max
+response time, and a message without the Router Alert option is marked.
+Listening is done on the link layer, on an Ethernet interface.
 
 # OPTIONS
 
@@ -57,12 +66,28 @@ what comes back.
 
 **-c** *NUM*
 
-> Number of messages to send, default 1.
+> Number of messages to send, default 1.  With
+> **listen**
+> the number of messages to wait for.
+
+**-e** *TYPE*
+
+> Listen for messages of this type only.  The default is the usual answer
+> to what was sent: a report to a query, a query to a leave and an advert
+> to a solicit.  A report, advert and term have no usual answer, so with
+> them
+> **-w**
+> requires
+> **-e**.
+> With
+> **listen**
+> the default is any type.
 
 **-g** *GROUP*
 
 > The multicast group of a report or leave.  For a query it makes the
-> query group-specific, without it the query is a general query.
+> query group-specific, without it the query is a general query.  When
+> listening, only messages for this group are counted.
 
 **-h**
 
@@ -99,7 +124,11 @@ what comes back.
 **-r** *SEC*
 
 > Max response time of a query, in seconds with decimals.  Default 10, and
-> 1 for a group-specific query.
+> 1 for a group-specific query, but with
+> **-w**
+> no more than half the time to listen, so the answers arrive before
+> **mprobe**
+> exits.
 
 **-R**
 
@@ -119,6 +148,25 @@ what comes back.
 
 > Protocol version: 1, 2 or 3 for IGMP and 1 or 2 for MLD.  The default
 > is the latest.
+
+**-w** *SEC*
+
+> Listen for
+> *SEC*
+> seconds after sending, decimals allowed, and print the messages heard
+> from other hosts.  The exit status is 1 if there were none.  Hosts wait
+> up to the max response time before they answer, see
+> **-r**.
+
+> With
+> **listen**
+> this is the time to wait for the
+> *NUM*
+> messages of
+> **-c**,
+> or without
+> **-c**
+> for at least one.  The default is to listen forever.
 
 # TYPES
 
@@ -152,6 +200,13 @@ what comes back.
 
 > Multicast router termination, RFC 4286.
 
+**listen**
+
+> Send nothing, print the messages seen on the link, also those this host
+> sends.  Each line has the time since start in seconds, the sender, the
+> destination and the message.  Every group record of an IGMPv3 or MLDv2 report is a
+> message of its own, a report or a leave.
+
 # EXAMPLE
 
 Act as querier, then as a host that joins and leaves a group:
@@ -162,6 +217,19 @@ Act as querier, then as a host that joins and leaves a group:
 	Sent IGMP v3 report to 224.0.0.22 on eth0
 	# mprobe -I eth0 -g 225.1.2.3 -V 2 leave
 	Sent IGMP v2 leave to 224.0.0.2 on eth0
+
+Ask who is a member of any group, and wait two seconds for the answers:
+
+	# mprobe -I eth0 -w 2
+	Sent IGMP v3 query to 224.0.0.1 on eth0
+	   0.874  10.0.0.2 > 224.0.0.22     IGMP v3 report 225.1.2.3, exclude {}
+	Heard 1 messages
+
+In a script, check that a router queries the group when a host leaves
+it, and that it sends at least two general queries in 30 seconds:
+
+	mprobe -q -I eth0 -g 225.1.2.3 -V 2 -w 2 leave || echo "No query"
+	mprobe -q -I eth0 -c 2 -w 30 -e query listen   || echo "No querier"
 
 Send a proxy query, as an IGMP snooping switch would:
 
