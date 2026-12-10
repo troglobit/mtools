@@ -6,6 +6,7 @@ ID
 .gdb_history
 msend
 mreceive
+mprobe
 *.d
 *.map
 *.o

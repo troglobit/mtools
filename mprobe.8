@@ -1,0 +1,118 @@
+.\"                                      Hey, EMACS: -*- nroff -*-
+.Dd Dec 10, 2026
+.Dt MPROBE 8 SMM
+.Os
+.Sh NAME
+.Nm mprobe
+.Nd send IGMP, MLD and multicast router discovery messages
+.Sh SYNOPSIS
+.Nm
+.Op Fl 46hqRv
+.Op Fl c Ar NUM
+.Op Fl g Ar GROUP
+.Fl I Ar INTERFACE
+.Op Fl P Ar PERIOD
+.Op Fl Q Ar SEC
+.Op Fl r Ar SEC
+.Op Fl s Ar ADDRESS
+.Op ...
+.Op Fl s Ar ADDRESS
+.Op Fl V Ar VER
+.Op Ar TYPE
+.Sh DESCRIPTION
+.Nm
+sends one protocol message of the given
+.Ar TYPE
+on an interface, the way a querier or a host would, to test multicast
+routers, proxies and snooping switches.  The default is a general
+query.
+.Pp
+The messages are sent from the address of the interface, the link-local
+address for IPv6, with TTL 1 and the Router Alert option.
+.Nm
+needs root privileges, or
+.Dv CAP_NET_RAW .
+.Pp
+It only sends.  Use a packet sniffer, or the router under test, to see
+what comes back.
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl 4
+Send IGMP.  This is the default when no group is given.
+.It Fl 6
+Send MLD, when no group is given.  With
+.Fl g
+the group selects the protocol.
+.It Fl c Ar NUM
+Number of messages to send, default 1.
+.It Fl g Ar GROUP
+The multicast group of a report or leave.  For a query it makes the
+query group-specific, without it the query is a general query.
+.It Fl h
+Print the command usage.
+.It Fl I Ar INTERFACE
+The interface to send on.  Mandatory.
+.It Fl P Ar PERIOD
+Interval in milliseconds between messages, default 1000.
+.It Fl q
+Quiet mode, do not log to stdout every time a message is sent.
+.It Fl Q Ar SEC
+The query interval a query announces, in the QQIC field of IGMPv3 and
+MLDv2, default 125.
+.It Fl r Ar SEC
+Max response time of a query, in seconds with decimals.  Default 10, and
+1 for a group-specific query.
+.It Fl R
+Send without the Router Alert option.
+.It Fl s Ar ADDRESS
+A source address.  May be given more than once.  It makes a report or
+leave source-specific, and a query group-and-source-specific.  Requires
+IGMPv3 or MLDv2.
+.It Fl v
+Print version information.
+.It Fl V Ar VER
+Protocol version: 1, 2 or 3 for IGMP and 1 or 2 for MLD.  The default
+is the latest.
+.El
+.Sh TYPES
+.Bl -tag -width "solicit"
+.It Cm query
+Membership query, as sent by a querier.
+.It Cm report
+Membership report, as sent by a host that joins a group.  For IGMPv3 and
+MLDv2 the record is a change to exclude mode, or with
+.Fl s
+an allow of new sources.
+.It Cm leave
+IGMPv2 leave or MLDv1 done.  For IGMPv3 and MLDv2 a report with a change
+to include mode, or with
+.Fl s
+a block of old sources.
+.It Cm solicit
+Multicast router solicitation, RFC 4286.
+.It Cm advert
+Multicast router advertisement, RFC 4286.
+.It Cm term
+Multicast router termination, RFC 4286.
+.El
+.Sh EXAMPLE
+Act as querier, then as a host that joins and leaves a group:
+.Bd -literal -offset left
+# mprobe -I eth0
+Sent IGMP v3 query to 224.0.0.1 on eth0
+# mprobe -I eth0 -g 225.1.2.3 report
+Sent IGMP v3 report to 224.0.0.22 on eth0
+# mprobe -I eth0 -g 225.1.2.3 -V 2 leave
+Sent IGMP v2 leave to 224.0.0.2 on eth0
+.Ed
+.Pp
+Ask the multicast routers on an IPv6 link to announce themselves:
+.Bd -literal -offset left
+# mprobe -6 -I eth0 solicit
+Sent mrdisc solicit to ff02::2 on eth0
+.Ed
+.Sh SEE ALSO
+.Xr mreceive 8 ,
+.Xr msend 8
+.Sh AUTHORS
+.An Joachim Wiberg

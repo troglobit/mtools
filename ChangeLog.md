@@ -8,6 +8,9 @@ All relevant changes are documented in this file.
 --------------
 
 ### Changes
+- New tool, `mprobe`, sends IGMP and MLD queries, reports and leaves,
+  and multicast router discovery messages, RFC 4286.  For testing
+  multicast routers, proxies and snooping switches
 - Add `-c NUM` and `-w SEC` to `mreceive`: exit after NUM packets, or
   after SEC seconds with status 1 if they did not arrive.  For scripts
   that verify multicast forwarding

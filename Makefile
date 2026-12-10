@@ -16,9 +16,9 @@ mandir      = $(prefix)/share/man/man8
 
 # ttcp is currently not part of the distribution because its not tested
 # yet.  Please test and let me know at GitHub so I can include it! :)
-EXEC       := msend mreceive
+EXEC       := msend mreceive mprobe
 SHARED     := common.o inet.o sock.o
-OBJS       := msend.o mreceive.o $(SHARED)
+OBJS       := msend.o mreceive.o mprobe.o $(SHARED)
 DEPS       := $(OBJS:.o=.d)
 MANS        = $(addsuffix .8,$(EXEC))
 DISTFILES   = ChangeLog.md README.md LICENSE.md
@@ -33,6 +33,9 @@ msend: msend.o $(SHARED)
 
 mreceive: mreceive.o $(SHARED)
 	$(CC) $(CFLAGS) $(LDFLAGS) -Wl,-Map,$@.map -o $@ mreceive.o $(SHARED) $(LDLIBS)
+
+mprobe: mprobe.o $(SHARED)
+	$(CC) $(CFLAGS) $(LDFLAGS) -Wl,-Map,$@.map -o $@ mprobe.o $(SHARED) $(LDLIBS)
 
 ttcp: ttcp.o
 	$(CC) $(CFLAGS) $(LDFLAGS) -Wl,-Map,$@.map -o $@ ttcp.o $(LDLIBS)
@@ -67,7 +70,7 @@ clean:
 	rm -f $(EXEC) $(OBJS)
 
 distclean: clean
-	rm -f *.o *.d *~ *.map msend mreceive ttcp
+	rm -f *.o *.d *~ *.map msend mreceive mprobe ttcp
 
 dist:
 	@if [ -e ../$(ARCHIVE) ]; then \

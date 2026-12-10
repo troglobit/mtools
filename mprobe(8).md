@@ -1,0 +1,164 @@
+MPROBE(8) - System Manager's Manual (smm)
+
+# NAME
+
+**mprobe** - send IGMP, MLD and multicast router discovery messages
+
+# SYNOPSIS
+
+**mprobe**
+\[**-46hqRv**]
+\[**-c**&nbsp;*NUM*]
+\[**-g**&nbsp;*GROUP*]
+**-I**&nbsp;*INTERFACE*
+\[**-P**&nbsp;*PERIOD*]
+\[**-Q**&nbsp;*SEC*]
+\[**-r**&nbsp;*SEC*]
+\[**-s**&nbsp;*ADDRESS*]
+\[...]
+\[**-s**&nbsp;*ADDRESS*]
+\[**-V**&nbsp;*VER*]
+\[*TYPE*]
+
+# DESCRIPTION
+
+**mprobe**
+sends one protocol message of the given
+*TYPE*
+on an interface, the way a querier or a host would, to test multicast
+routers, proxies and snooping switches.  The default is a general
+query.
+
+The messages are sent from the address of the interface, the link-local
+address for IPv6, with TTL 1 and the Router Alert option.
+**mprobe**
+needs root privileges, or
+`CAP_NET_RAW`.
+
+It only sends.  Use a packet sniffer, or the router under test, to see
+what comes back.
+
+# OPTIONS
+
+**-4**
+
+> Send IGMP.  This is the default when no group is given.
+
+**-6**
+
+> Send MLD, when no group is given.  With
+> **-g**
+> the group selects the protocol.
+
+**-c** *NUM*
+
+> Number of messages to send, default 1.
+
+**-g** *GROUP*
+
+> The multicast group of a report or leave.  For a query it makes the
+> query group-specific, without it the query is a general query.
+
+**-h**
+
+> Print the command usage.
+
+**-I** *INTERFACE*
+
+> The interface to send on.  Mandatory.
+
+**-P** *PERIOD*
+
+> Interval in milliseconds between messages, default 1000.
+
+**-q**
+
+> Quiet mode, do not log to stdout every time a message is sent.
+
+**-Q** *SEC*
+
+> The query interval a query announces, in the QQIC field of IGMPv3 and
+> MLDv2, default 125.
+
+**-r** *SEC*
+
+> Max response time of a query, in seconds with decimals.  Default 10, and
+> 1 for a group-specific query.
+
+**-R**
+
+> Send without the Router Alert option.
+
+**-s** *ADDRESS*
+
+> A source address.  May be given more than once.  It makes a report or
+> leave source-specific, and a query group-and-source-specific.  Requires
+> IGMPv3 or MLDv2.
+
+**-v**
+
+> Print version information.
+
+**-V** *VER*
+
+> Protocol version: 1, 2 or 3 for IGMP and 1 or 2 for MLD.  The default
+> is the latest.
+
+# TYPES
+
+**query**
+
+> Membership query, as sent by a querier.
+
+**report**
+
+> Membership report, as sent by a host that joins a group.  For IGMPv3 and
+> MLDv2 the record is a change to exclude mode, or with
+> **-s**
+> an allow of new sources.
+
+**leave**
+
+> IGMPv2 leave or MLDv1 done.  For IGMPv3 and MLDv2 a report with a change
+> to include mode, or with
+> **-s**
+> a block of old sources.
+
+**solicit**
+
+> Multicast router solicitation, RFC 4286.
+
+**advert**
+
+> Multicast router advertisement, RFC 4286.
+
+**term**
+
+> Multicast router termination, RFC 4286.
+
+# EXAMPLE
+
+Act as querier, then as a host that joins and leaves a group:
+
+	# mprobe -I eth0
+	Sent IGMP v3 query to 224.0.0.1 on eth0
+	# mprobe -I eth0 -g 225.1.2.3 report
+	Sent IGMP v3 report to 224.0.0.22 on eth0
+	# mprobe -I eth0 -g 225.1.2.3 -V 2 leave
+	Sent IGMP v2 leave to 224.0.0.2 on eth0
+
+Ask the multicast routers on an IPv6 link to announce themselves:
+
+	# mprobe -6 -I eth0 solicit
+	Sent mrdisc solicit to ff02::2 on eth0
+
+# SEE ALSO
+
+mreceive(8),
+msend(8)
+
+# AUTHORS
+
+Joachim Wiberg
+
+Debian - December 10, 2026
