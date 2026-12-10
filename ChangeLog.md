@@ -4,8 +4,11 @@ Change Log
 All relevant changes are documented in this file.
 
 
-[UNRELEASED][]
---------------
+[v3.3][] - 2026-12-10
+---------------------
+
+New tool, `mprobe`, and options that make `msend` and `mreceive` usable
+in test scripts, where the exit status tells if the multicast arrived.
 
 ### Changes
 - New tool, `mprobe`, sends IGMP and MLD queries, reports and leaves,
@@ -15,14 +18,13 @@ All relevant changes are documented in this file.
   - `-w SEC` listens for the answer, exit status 1 if none came
   - `mprobe listen` prints the messages seen on the link, a query with
     its max response time, and marks the ones without Router Alert
+- Add `-c NUM` and `-w SEC` to `mreceive`: exit after NUM packets, or
+  after SEC seconds with status 1 if they did not arrive
 - Add `-r` to `mreceive`, it replies to the sender of every packet, and
   `-r NUM` to `msend`, it expects NUM replies and exits with status 1 if
   fewer arrive.  Verifies a multicast path in both directions
 - `mreceive -n` exits with status 1 if a message was lost, duplicated or
   reordered
-- Add `-c NUM` and `-w SEC` to `mreceive`: exit after NUM packets, or
-  after SEC seconds with status 1 if they did not arrive.  For scripts
-  that verify multicast forwarding
 - `mreceive` prints the TTL, or hop limit, of every received packet
 - Add `-S` to `mreceive`, it sniffs the packets on the interface instead
   of joining the group.  For a test where the membership must not exist,
@@ -35,6 +37,8 @@ All relevant changes are documented in this file.
   interface when the group was joined there as well
 - Fix the sender's port in the output of `mreceive`, it was shown with
   the bytes swapped, e.g. 23569 for 4444
+- Fix typo in the `-6` option of `mreceive.8`, and in the usage text of
+  `msend -q`
 
 
 [v3.2][] - 2024-12-03
@@ -105,7 +109,8 @@ Virginia](http://www.cs.virginia.edu/~mngroup/software/).
 - Tested on Ubuntu Linux 14.04 (Amd64) and FreeBSD (Amd64)
 
 
-[UNRELEASED]: https://github.com/troglobit/mtools/compare/v3.2...HEAD
+[UNRELEASED]: https://github.com/troglobit/mtools/compare/v3.3...HEAD
+[v3.3]: https://github.com/troglobit/mtools/compare/v3.2...v3.3
 [v3.2]: https://github.com/troglobit/mtools/compare/v3.1...v3.2
 [v3.1]: https://github.com/troglobit/mtools/compare/v3.0...v3.1
 [v3.0]: https://github.com/troglobit/mtools/compare/v2.3...v3.0
