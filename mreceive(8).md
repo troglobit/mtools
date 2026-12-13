@@ -94,6 +94,7 @@ command.
 > The interface on which to receive.  Can be specified as an alternative
 > to
 > **-i**.
+> On Linux only packets that arrive on this interface are received.
 
 **-n**
 

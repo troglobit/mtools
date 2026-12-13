@@ -25,6 +25,8 @@ All relevant changes are documented in this file.
   that verify multicast forwarding
 
 ### Fixes
+- Fix `mreceive -I`, it also received packets that arrived on another
+  interface when the group was joined there as well
 - Fix the sender's port in the output of `mreceive`, it was shown with
   the bytes swapped, e.g. 23569 for 4444
 

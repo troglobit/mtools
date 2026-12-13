@@ -176,7 +176,7 @@ int main(int argc, char *argv[])
 	}
 
 	/* get a datagram socket */
-	sd = sock_create(&group, NULL);
+	sd = sock_create(&group, opt_ifname);
 	if (sd < 0)
 		exit(1);
 
