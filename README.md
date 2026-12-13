@@ -21,7 +21,7 @@ snooping switches.
 
 	msend [-46hnqv] [-c num] [-g group] [-p port] [-join] [-t TTL] [-i address]
 	      [-I interface] [-P period] [-r num] [-text "text"] [-w sec]
-	mreceive [-46hnqrv] [-s source ] [-g group] [-p port] [-i ip] ... [-i ip]
+	mreceive [-46hnqrSv] [-s source ] [-g group] [-p port] [-i ip] ... [-i ip]
 	      [-I interface] [-c num] [-w sec]
 
 ## DESCRIPTION

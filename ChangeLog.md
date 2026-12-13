@@ -24,6 +24,9 @@ All relevant changes are documented in this file.
   after SEC seconds with status 1 if they did not arrive.  For scripts
   that verify multicast forwarding
 - `mreceive` prints the TTL, or hop limit, of every received packet
+- Add `-S` to `mreceive`, it sniffs the packets on the interface instead
+  of joining the group.  For a test where the membership must not exist,
+  or of what a router forwards on one of its own interfaces
 - Add `make check`, it runs the tools across a veth pair between two
   network namespaces, Linux only
 

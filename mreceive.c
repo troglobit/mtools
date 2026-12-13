@@ -18,18 +18,23 @@
  * 
  */
 
+#include <net/if.h>
 #include <poll.h>
 #include <time.h>
 
+#include "cap.h"
 #include "common.h"
 
 #define MAXIP     16
+
+static struct timespec start;
+static int opt_wait;		/* -w, msec */
 
 
 static int usage(int rc)
 {
 	printf("\
-Usage: mreceive [-46hnrv] [-g GROUP] [-i ADDR] ... [-i ADDR] [-I INTERFACE]\n\
+Usage: mreceive [-46hnqrSv] [-g GROUP] [-i ADDR] ... [-i ADDR] [-I INTERFACE]\n\
                 [-c NUM] [-p PORT] [-s ADDR] [-w SEC]\n\
 \n\
   -4 | -6      Select IPv4 or IPv6, use with -I, when -i is not used\n\
@@ -48,12 +53,132 @@ Usage: mreceive [-46hnrv] [-g GROUP] [-i ADDR] ... [-i ADDR] [-I INTERFACE]\n\
   -q           Quiet, don't print every received packet, errors still printed\n\
   -r           Reply to the sender of every packet, for `msend -r`\n\
   -s ADDRESS   Source IP address for source-specific filtering (SSM)\n\
+  -S           Sniff, receive without joining the group.  Sees the packets\n\
+               on INTERFACE, also those this host sends or forwards, and\n\
+               sends no IGMP or MLD report.  Needs -I, and root\n\
   -v           Print version information.\n\
   -w SEC       Exit after SEC seconds, decimals allowed, with status 1 unless\n\
                the NUM packets of -c, or without -c at least one packet, were\n\
                received\n\n");
 
 	return rc;
+}
+
+/* Msec left of -w, 0 when the time is up and -1 without -w */
+static int time_left(void)
+{
+	struct timespec now;
+	long left;
+
+	if (!opt_wait)
+		return -1;
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	left = opt_wait - (now.tv_sec - start.tv_sec) * 1000 - (now.tv_nsec - start.tv_nsec) / 1000000;
+
+	return left > 0 ? left : 0;
+}
+
+static unsigned int get16(const uint8_t *buf)
+{
+	return buf[0] << 8 | buf[1];
+}
+
+static void *addr_of(const inet_addr_t *ina)
+{
+	if (ina->ss_family == AF_INET6)
+		return &((struct sockaddr_in6 *)ina)->sin6_addr;
+
+	return &((struct sockaddr_in *)ina)->sin_addr;
+}
+
+/*
+ * The UDP payload of the IP packet @pkt, if it is for @group and its
+ * port, and from @source if set.  Returns its length, or -1.
+ */
+static int udp_payload(const uint8_t *pkt, size_t len, const inet_addr_t *group, const inet_addr_t *source,
+		       inet_addr_t *from, int *ttl, char *msg, size_t msglen)
+{
+	const uint8_t *udp, *src, *dst;
+	size_t alen, hlen, num;
+
+	if (len < 20)
+		return -1;
+
+	if (pkt[0] >> 4 == 4 && group->ss_family == AF_INET) {
+		/* not a fragment, either */
+		hlen = (pkt[0] & 15) * 4;
+		if (hlen < 20 || pkt[9] != IPPROTO_UDP || (get16(pkt + 6) & 0x3fff))
+			return -1;
+
+		alen = 4;
+		src  = pkt + 12;
+		*ttl = pkt[8];
+	} else if (pkt[0] >> 4 == 6 && group->ss_family == AF_INET6) {
+		hlen = 40;
+		if (len < hlen || pkt[6] != IPPROTO_UDP)
+			return -1;
+
+		alen = 16;
+		src  = pkt + 8;
+		*ttl = pkt[7];
+	} else
+		return -1;
+
+	dst = src + alen;
+	if (memcmp(dst, addr_of(group), alen))
+		return -1;
+	if (source && memcmp(src, addr_of(source), alen))
+		return -1;
+
+	udp = pkt + hlen;
+	if (len < hlen + 8 || get16(udp + 2) != inet_port(group) || get16(udp + 4) < 8)
+		return -1;
+
+	/* the port is in the same place in sockaddr_in and sockaddr_in6 */
+	memset(from, 0, sizeof(*from));
+	from->ss_family = group->ss_family;
+	memcpy(addr_of(from), src, alen);
+	((struct sockaddr_in *)from)->sin_port = htons(get16(udp));
+
+	num = get16(udp + 4) - 8;
+	if (num > len - hlen - 8)
+		num = len - hlen - 8;
+	if (num > msglen)
+		num = msglen;
+	memcpy(msg, udp + 8, num);
+
+	return num;
+}
+
+/* Like sock_recv(), for -S.  Returns -1 when the time of -w is up */
+static int sniff(int sd, const inet_addr_t *group, const inet_addr_t *source,
+		 inet_addr_t *from, int *ttl, char *msg, size_t msglen)
+{
+	uint8_t pkt[9216];
+
+	for (;;) {
+		int left = time_left();
+		ssize_t len;
+		int num;
+
+		if (!left)
+			return -1;
+
+		len = cap_read(sd, pkt, sizeof(pkt), left);
+		if (len < 0)
+			return -1;
+
+		num = udp_payload(pkt, len, group, source, from, ttl, msg, msglen);
+		if (num < 0)
+			continue;
+
+		/* a reply to a link-local sender needs the interface */
+		if (from->ss_family == AF_INET6)
+			((struct sockaddr_in6 *)from)->sin6_scope_id = if_nametoindex(opt_ifname);
+
+		return num;
+	}
 }
 
 int main(int argc, char *argv[])
@@ -63,9 +188,8 @@ int main(int argc, char *argv[])
 	size_t num_ifaddr = 0;
 	char pkt[sizeof(REPLY) + BUFSIZE] = REPLY;
 	char *msg = pkt + strlen(REPLY);
-	struct timespec start;
-	int opt_wait = 0;	/* msec */
 	int opt_reply = 0;
+	int opt_sniff = 0;
 	int reply_sd = -1;
 	int starttime;
 	int prev = 0;
@@ -74,7 +198,7 @@ int main(int argc, char *argv[])
 	int num;
 	int sd;
 
-	while ((c = getopt(argc, argv, "46c:g:hi:I:np:qrs:vw:")) != EOF) {
+	while ((c = getopt(argc, argv, "46c:g:hi:I:np:qrs:Svw:")) != EOF) {
 		switch (c) {
 		case '4':
 			opt_family = AF_INET; /* for completeness */
@@ -136,6 +260,9 @@ int main(int argc, char *argv[])
 			if (ret)
 				exit(1);
 			break;
+		case 'S':
+			opt_sniff = 1;
+			break;
 		case 'v':
 			printf("mreceive version %s\n", VERSION);
 			return 0;
@@ -175,17 +302,26 @@ int main(int argc, char *argv[])
 		exit(1);
 	}
 
-	/* get a datagram socket */
-	sd = sock_create(&group, opt_ifname);
-	if (sd < 0)
-		exit(1);
+	if (opt_sniff) {
+		if (!opt_ifname || num_ifaddr) {
+			fprintf(stderr, "-S needs -I, and does not work with -i\n");
+			exit(1);
+		}
 
-	/* join the multicast group. */
-	ret = sock_mc_join(sd, source, &group, opt_ifname, num_ifaddr, ifaddr);
-	if (ret)
-		exit(1);
+		sd = cap_open(opt_ifname, group.ss_family, CAP_SENT);
+	} else {
+		/* get a datagram socket */
+		sd = sock_create(&group, opt_ifname);
+		if (sd < 0)
+			exit(1);
 
-	sock_recv_ttl(sd);
+		/* join the multicast group. */
+		ret = sock_mc_join(sd, source, &group, opt_ifname, num_ifaddr, ifaddr);
+		if (ret)
+			exit(1);
+
+		sock_recv_ttl(sd);
+	}
 
 	/* replies are not sent from the socket bound to the group */
 	if (opt_reply) {
@@ -210,24 +346,26 @@ int main(int argc, char *argv[])
 		socklen_t len;
 		int ttl;
 
-		if (opt_wait > 0) {
-			struct pollfd pfd = { .fd = sd, .events = POLLIN };
-			struct timespec now;
-			long left;
-
-			clock_gettime(CLOCK_MONOTONIC, &now);
-			left = opt_wait - (now.tv_sec - start.tv_sec) * 1000 - (now.tv_nsec - start.tv_nsec) / 1000000;
-			if (left <= 0 || poll(&pfd, 1, left) <= 0)
+		if (opt_sniff) {
+			ret = sniff(sd, &group, source, &from, &ttl, msg, BUFSIZE);
+			if (ret < 0)
 				break;
-		}
+		} else {
+			struct pollfd pfd = { .fd = sd, .events = POLLIN };
+			int left = time_left();
 
-		/* receive from the multicast address */
-		len = inet_addrlen(&from);
-		ret = sock_recv(sd, msg, BUFSIZE, &from, &ttl);
-		if (ret < 0) {
-			perror("recvmsg");
-			exit(1);
+			if (!left || (left > 0 && poll(&pfd, 1, left) <= 0))
+				break;
+
+			/* receive from the multicast address */
+			ret = sock_recv(sd, msg, BUFSIZE, &from, &ttl);
+			if (ret < 0) {
+				perror("recvmsg");
+				exit(1);
+			}
 		}
+		msg[ret] = 0;
+		len = inet_addrlen(&from);
 		if (ttl >= 0)
 			snprintf(ttl_str, sizeof(ttl_str), ", TTL %d,", ttl);
 

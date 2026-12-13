@@ -11,7 +11,7 @@
 .Nd receive UDP multicast messages and display them
 .Sh SYNOPSIS
 .Nm
-.Op Fl 46hnrvq
+.Op Fl 46hnqrSv
 .Op Fl c Ar NUM
 .Op Fl g Ar GROUP
 .Op Fl i Ar ADDRESS
@@ -94,6 +94,17 @@ Reply to the sender of every packet, for
 .Nm msend
 .Fl r ,
 which counts the replies to verify the path in both directions.
+.It Fl S
+Sniff, receive without joining the group.
+.Nm
+then sees the packets for the group and port on
+.Ar INTERFACE ,
+also those this host sends or forwards, and no IGMP or MLD report is
+sent.  Use it to check that a router does not forward a group that has
+no members, or to see what a router sends on one of its own
+interfaces.  Requires
+.Fl I
+and root privileges, and an Ethernet interface.
 .It Fl v
 Print version information.
 .It Fl w Ar SEC

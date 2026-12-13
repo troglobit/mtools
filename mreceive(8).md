@@ -7,7 +7,7 @@ MSEND(8) - System Manager's Manual (smm)
 # SYNOPSIS
 
 **mreceive**
-\[**-46hnrvq**]
+\[**-46hnqrSv**]
 \[**-c**&nbsp;*NUM*]
 \[**-g**&nbsp;*GROUP*]
 \[**-i**&nbsp;*ADDRESS*]
@@ -114,6 +114,19 @@ address and port of the sender, and the text.
 > **msend**
 > **-r**,
 > which counts the replies to verify the path in both directions.
+
+**-S**
+
+> Sniff, receive without joining the group.
+> **mreceive**
+> then sees the packets for the group and port on
+> *INTERFACE*,
+> also those this host sends or forwards, and no IGMP or MLD report is
+> sent.  Use it to check that a router does not forward a group that has
+> no members, or to see what a router sends on one of its own
+> interfaces.  Requires
+> **-I**
+> and root privileges, and an Ethernet interface.
 
 **-v**
 
