@@ -23,6 +23,8 @@ All relevant changes are documented in this file.
 - Add `-c NUM` and `-w SEC` to `mreceive`: exit after NUM packets, or
   after SEC seconds with status 1 if they did not arrive.  For scripts
   that verify multicast forwarding
+- Add `make check`, it runs the tools across a veth pair between two
+  network namespaces, Linux only
 
 ### Fixes
 - Fix `mreceive -I`, it also received packets that arrived on another

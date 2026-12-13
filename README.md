@@ -153,6 +153,11 @@ variables to control the build and install process:
     $ make all
     $ make install prefix=/usr
 
+On Linux, `make check` runs the three tools across a veth pair between
+two network namespaces.  It needs root, or unprivileged user namespaces,
+and skips the checks when it can get neither.  The output is TAP, and
+`test/check.sh igmp mld` runs only the tests named.
+
 
 Origin & References
 -------------------

@@ -66,6 +66,9 @@ uninstall:
 		$(RM) $(DESTDIR)$(mandir)/$$file; \
 	done
 
+check: all
+	@./test/check.sh || [ $$? -eq 77 ]
+
 clean:
 	rm -f $(EXEC) $(OBJS)
 
