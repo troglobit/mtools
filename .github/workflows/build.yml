@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Build
       run: make
     - name: Test
@@ -26,7 +26,7 @@ jobs:
       run:
         shell: cpa.sh {0}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Start FreeBSD
       uses: cross-platform-actions/action@v1.8.0
       with:
