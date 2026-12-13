@@ -12,6 +12,9 @@ int         sock_family  (int sd);
 int         sock_mc_loop (int sd, int loop);
 int         sock_mc_ttl  (int sd, int ttl);
 
+int         sock_recv_ttl(int sd);
+ssize_t     sock_recv    (int sd, void *buf, size_t len, inet_addr_t *from, int *ttl);
+
 int         sock_mc_join (int sd, const inet_addr_t *source, const inet_addr_t *group,
 			  const char *ifname, int num_ifaddrs, inet_addr_t *ifaddrs);
 

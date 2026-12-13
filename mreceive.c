@@ -185,6 +185,8 @@ int main(int argc, char *argv[])
 	if (ret)
 		exit(1);
 
+	sock_recv_ttl(sd);
+
 	/* replies are not sent from the socket bound to the group */
 	if (opt_reply) {
 		reply_sd = socket(group.ss_family, SOCK_DGRAM, 0);
@@ -204,7 +206,9 @@ int main(int argc, char *argv[])
 		inet_addr_t from = group;
 		static int counter = 1;
 		const char *from_str;
+		char ttl_str[24] = "";
 		socklen_t len;
+		int ttl;
 
 		if (opt_wait > 0) {
 			struct pollfd pfd = { .fd = sd, .events = POLLIN };
@@ -219,11 +223,13 @@ int main(int argc, char *argv[])
 
 		/* receive from the multicast address */
 		len = inet_addrlen(&from);
-		ret = recvfrom(sd, msg, BUFSIZE, 0, (struct sockaddr *)&from, &len);
+		ret = sock_recv(sd, msg, BUFSIZE, &from, &ttl);
 		if (ret < 0) {
-			perror("recvfrom");
+			perror("recvmsg");
 			exit(1);
 		}
+		if (ttl >= 0)
+			snprintf(ttl_str, sizeof(ttl_str), ", TTL %d,", ttl);
 
 		from_str = inet_address(&from, from_buf, sizeof(from_buf));
 		if (!from_str) {
@@ -263,7 +269,7 @@ int main(int argc, char *argv[])
 				printf("****************\nGap detected: %d from %d\n****************\n", curr, prev);
 			prev = curr;
 		} else {
-			logit("Receive msg %d from [%s]:%d: %s\n", counter, from_str, inet_port(&from), msg);
+			logit("Receive msg %d%s from [%s]:%d: %s\n", counter, ttl_str, from_str, inet_port(&from), msg);
 		}
 		counter++;
 	}

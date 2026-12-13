@@ -4,6 +4,7 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 #include <net/if.h>
 
@@ -200,6 +201,53 @@ int sock_mc_join(int sd, const inet_addr_t *source, const inet_addr_t *group,
 	}
 
 	return sock_mc_loop(sd, 0);
+}
+
+/* Ask for the TTL, or hop limit, of every received packet */
+int sock_recv_ttl(int sd)
+{
+	int on = 1;
+
+	if (sock_family(sd) == AF_INET6)
+		return setsockopt(sd, IPPROTO_IPV6, IPV6_RECVHOPLIMIT, &on, sizeof(on));
+
+	return setsockopt(sd, IPPROTO_IP, IP_RECVTTL, &on, sizeof(on));
+}
+
+/* Like recvfrom(), @ttl is -1 when the kernel does not tell */
+ssize_t sock_recv(int sd, void *buf, size_t len, inet_addr_t *from, int *ttl)
+{
+	char cbuf[CMSG_SPACE(sizeof(int)) * 4];
+	struct iovec iov = { .iov_base = buf, .iov_len = len };
+	struct msghdr msg = {
+		.msg_name       = from,
+		.msg_namelen    = sizeof(*from),
+		.msg_iov        = &iov,
+		.msg_iovlen     = 1,
+		.msg_control    = cbuf,
+		.msg_controllen = sizeof(cbuf),
+	};
+	struct cmsghdr *cmsg;
+	ssize_t num;
+
+	*ttl = -1;
+	num = recvmsg(sd, &msg, 0);
+	if (num < 0)
+		return num;
+
+	for (cmsg = CMSG_FIRSTHDR(&msg); cmsg; cmsg = CMSG_NXTHDR(&msg, cmsg)) {
+		if (cmsg->cmsg_level == IPPROTO_IPV6 && cmsg->cmsg_type == IPV6_HOPLIMIT)
+			memcpy(ttl, CMSG_DATA(cmsg), sizeof(*ttl));
+#ifdef __linux__
+		if (cmsg->cmsg_level == IPPROTO_IP && cmsg->cmsg_type == IP_TTL)
+			memcpy(ttl, CMSG_DATA(cmsg), sizeof(*ttl));
+#else
+		if (cmsg->cmsg_level == IPPROTO_IP && cmsg->cmsg_type == IP_RECVTTL)
+			*ttl = *(unsigned char *)CMSG_DATA(cmsg);
+#endif
+	}
+
+	return num;
 }
 
 /**

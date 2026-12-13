@@ -28,6 +28,8 @@ options, then receive and display the multicast packets sent to this
 group:port by the
 msend(8)
 command.
+Every packet is printed with its TTL, the hop limit for IPv6, the
+address and port of the sender, and the text.
 
 # OPTIONS
 
@@ -139,10 +141,10 @@ command.
 
 	$ mreceive -6 -I eth0
 	Now receiving from multicast group: [ff2e::1]:4444
-	Receive msg 1 from [2001:9b0:214:3500::c2e]:37801:
-	Receive msg 2 from [2001:9b0:214:3500::c2e]:37801:
-	Receive msg 3 from [2001:9b0:214:3500::c2e]:37801:
-	Receive msg 4 from [2001:9b0:214:3500::c2e]:37801:
+	Receive msg 1, TTL 1, from [2001:9b0:214:3500::c2e]:37801:
+	Receive msg 2, TTL 1, from [2001:9b0:214:3500::c2e]:37801:
+	Receive msg 3, TTL 1, from [2001:9b0:214:3500::c2e]:37801:
+	Receive msg 4, TTL 1, from [2001:9b0:214:3500::c2e]:37801:
 	^C
 
 # SEE ALSO
