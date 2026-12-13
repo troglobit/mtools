@@ -18,7 +18,6 @@
 #include <time.h>
 #include <unistd.h>
 #ifdef __linux__
-#include <linux/filter.h>
 #include <linux/if_ether.h>
 #include <linux/if_packet.h>
 #else
@@ -28,6 +27,7 @@
 #include <sys/ioctl.h>
 #endif
 
+#include "cap.h"
 #include "common.h"
 
 #define MAXSRC 64
@@ -62,7 +62,6 @@ static int         opt_robust   = 2;
 static int         opt_alert    = 1;
 static int         opt_expect   = -1;	/* -e, message type to listen for */
 static int         cap_family;		/* listen for IGMP, MLD or, when 0, both */
-static int         cap_sent;		/* also listen to what this host sends */
 static int         heard;
 static int         alert;		/* the packet has the Router Alert option */
 static struct timespec start;
@@ -470,32 +469,6 @@ static ssize_t link_send(int sd, int ifindex, const inet_addr_t *to, const uint8
 #else
 static uint8_t ifmac[6];
 
-static int bpf_open(int mode)
-{
-	struct ifreq ifr = { 0 };
-	int sd, i;
-
-	sd = open("/dev/bpf", mode);
-	for (i = 0; sd < 0 && i < 10; i++) {
-		char dev[16];
-
-		snprintf(dev, sizeof(dev), "/dev/bpf%d", i);
-		sd = open(dev, mode);
-	}
-	if (sd < 0) {
-		perror("Failed opening /dev/bpf");
-		exit(1);
-	}
-
-	strlcpy(ifr.ifr_name, opt_ifname, sizeof(ifr.ifr_name));
-	if (ioctl(sd, BIOCSETIF, &ifr)) {
-		perror("Failed setting up /dev/bpf");
-		exit(1);
-	}
-
-	return sd;
-}
-
 static int link_open(int ifindex)
 {
 	struct ifaddrs *ifa, *ifap;
@@ -503,7 +476,7 @@ static int link_open(int ifindex)
 	int sd;
 
 	(void)ifindex;
-	sd = bpf_open(O_WRONLY);
+	sd = bpf_open(opt_ifname, O_WRONLY);
 	if (ioctl(sd, BIOCSHDRCMPLT, &on)) {
 		perror("Failed setting up /dev/bpf");
 		exit(1);
@@ -538,145 +511,6 @@ static ssize_t link_send(int sd, int ifindex, const inet_addr_t *to, const uint8
 	memcpy(frame + 14, pkt, len);
 
 	return write(sd, frame, 14 + len);
-}
-#endif
-
-/*
- * Listen on the link layer, for all multicast: an IGMPv2 report goes to
- * the group itself.  cap_read() returns the length of one IP packet, 0
- * for a frame to skip and -1 when @timeout msec have passed.
- */
-#ifdef __linux__
-#define NET(off) ((unsigned int)SKF_NET_OFF + (off))
-
-/* IGMP, and ICMPv6 with or without a Hop-by-Hop header, drop the rest */
-static struct sock_filter cap_code[] = {
-	BPF_STMT(BPF_LD  | BPF_W | BPF_ABS, (unsigned int)SKF_AD_OFF + SKF_AD_PROTOCOL),
-	BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ETH_P_IP, 1, 0),
-	BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ETH_P_IPV6, 2, 8),
-	BPF_STMT(BPF_LD  | BPF_B | BPF_ABS, NET(9)),
-	BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, IPPROTO_IGMP, 5, 6),
-	BPF_STMT(BPF_LD  | BPF_B | BPF_ABS, NET(6)),
-	BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, IPPROTO_ICMPV6, 3, 0),
-	BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, IPPROTO_HOPOPTS, 0, 3),
-	BPF_STMT(BPF_LD  | BPF_B | BPF_ABS, NET(40)),
-	BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, IPPROTO_ICMPV6, 0, 1),
-	BPF_STMT(BPF_RET | BPF_K, 0xffffffff),
-	BPF_STMT(BPF_RET | BPF_K, 0),
-};
-
-static int cap_open(int ifindex)
-{
-	struct sock_fprog prog = { .len = NELEMS(cap_code), .filter = cap_code };
-	struct packet_mreq mr = { .mr_ifindex = ifindex, .mr_type = PACKET_MR_ALLMULTI };
-	struct sockaddr_ll sll = {
-		.sll_family   = AF_PACKET,
-		.sll_protocol = htons(ETH_P_ALL),
-		.sll_ifindex  = ifindex,
-	};
-	int sd;
-
-	/* only ETH_P_ALL sees what this host sends */
-	if (!cap_sent)
-		sll.sll_protocol = htons(cap_family == AF_INET6 ? ETH_P_IPV6 : ETH_P_IP);
-
-	/* nothing is queued before bind(), when the filter is in place */
-	sd = socket(AF_PACKET, SOCK_DGRAM, 0);
-	if (sd < 0 || setsockopt(sd, SOL_SOCKET, SO_ATTACH_FILTER, &prog, sizeof(prog)) ||
-	    bind(sd, (struct sockaddr *)&sll, sizeof(sll)) ||
-	    setsockopt(sd, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &mr, sizeof(mr))) {
-		perror("Failed opening packet socket");
-		exit(1);
-	}
-
-	return sd;
-}
-
-static ssize_t cap_read(int sd, int ifindex, uint8_t *buf, size_t len, int timeout)
-{
-	struct pollfd pfd = { .fd = sd, .events = POLLIN };
-	struct sockaddr_ll sll;
-	socklen_t sllen = sizeof(sll);
-	ssize_t num;
-
-	if (poll(&pfd, 1, timeout) <= 0)
-		return -1;
-
-	num = recvfrom(sd, buf, len, 0, (struct sockaddr *)&sll, &sllen);
-	if (num < 0 || sll.sll_ifindex != ifindex)
-		return 0;
-	if (sll.sll_pkttype == PACKET_OUTGOING && !cap_sent)
-		return 0;
-
-	return num;
-}
-#else
-static uint8_t *bpf_buf;
-static size_t   bpf_size, bpf_len, bpf_pos;
-
-static int cap_open(int ifindex)
-{
-	unsigned int size, on = 1;
-	int sd;
-
-	(void)ifindex;
-	sd = bpf_open(O_RDWR);
-	if (ioctl(sd, BIOCIMMEDIATE, &on) || ioctl(sd, BIOCPROMISC, NULL) || ioctl(sd, BIOCGBLEN, &size)) {
-		perror("Failed setting up /dev/bpf");
-		exit(1);
-	}
-#ifdef BIOCSSEESENT
-	on = cap_sent;
-	ioctl(sd, BIOCSSEESENT, &on);
-#endif
-
-	bpf_size = size;
-	bpf_buf  = malloc(bpf_size);
-	if (!bpf_buf) {
-		perror("malloc");
-		exit(1);
-	}
-
-	return sd;
-}
-
-static ssize_t cap_read(int sd, int ifindex, uint8_t *buf, size_t len, int timeout)
-{
-	struct bpf_hdr *hdr;
-	uint8_t *frame;
-	size_t num;
-	int type;
-
-	(void)ifindex;
-	if (bpf_pos >= bpf_len) {
-		struct pollfd pfd = { .fd = sd, .events = POLLIN };
-		ssize_t rc;
-
-		if (poll(&pfd, 1, timeout) <= 0)
-			return -1;
-
-		rc = read(sd, bpf_buf, bpf_size);
-		if (rc <= 0)
-			return 0;
-		bpf_len = rc;
-		bpf_pos = 0;
-	}
-
-	hdr      = (struct bpf_hdr *)(bpf_buf + bpf_pos);
-	frame    = bpf_buf + bpf_pos + hdr->bh_hdrlen;
-	num      = hdr->bh_caplen;
-	bpf_pos += BPF_WORDALIGN(hdr->bh_hdrlen + hdr->bh_caplen);
-
-	/* Ethernet only, and no VLAN tag */
-	type = frame[12] << 8 | frame[13];
-	if (num <= 14 || (type != 0x0800 && type != 0x86dd))
-		return 0;
-	num -= 14;
-	if (num > len)
-		num = len;
-	memcpy(buf, frame + 14, num);
-
-	return num;
 }
 #endif
 
@@ -961,7 +795,7 @@ static void show_packet(const uint8_t *pkt, size_t len)
 }
 
 /* Listen @wait msec, forever when 0, or until @num messages are heard */
-static int listen_link(int sd, int ifindex, int wait, int num)
+static int listen_link(int sd, int wait, int num)
 {
 	uint8_t pkt[9216];
 
@@ -977,7 +811,7 @@ static int listen_link(int sd, int ifindex, int wait, int num)
 				break;
 		}
 
-		len = cap_read(sd, ifindex, pkt, sizeof(pkt), timeout);
+		len = cap_read(sd, pkt, sizeof(pkt), timeout);
 		if (len < 0)
 			break;
 
@@ -1201,10 +1035,9 @@ int main(int argc, char *argv[])
 
 	cap_family = family;
 	if (type == LISTEN) {
-		cap_sent = 1;
-		cap = cap_open(ifindex);
+		cap = cap_open(opt_ifname, family, CAP_CTRL | CAP_SENT);
 
-		return listen_link(cap, ifindex, wait, opt_count) < (opt_count ? opt_count : 1);
+		return listen_link(cap, wait, opt_count) < (opt_count ? opt_count : 1);
 	}
 
 	if (!opt_count)
@@ -1219,7 +1052,7 @@ int main(int argc, char *argv[])
 			fprintf(stderr, "-w with %s needs -e TYPE: it has no usual answer\n", types[type]);
 			exit(1);
 		}
-		cap = cap_open(ifindex);
+		cap = cap_open(opt_ifname, family, CAP_CTRL);
 	}
 	if (has_from && from.ss_family != family) {
 		fprintf(stderr, "The address of -i and the group must be of the same address family\n");
@@ -1304,7 +1137,7 @@ int main(int argc, char *argv[])
 	if (cap < 0)
 		return 0;
 
-	return !listen_link(cap, ifindex, wait, 0);
+	return !listen_link(cap, wait, 0);
 }
 
 /**

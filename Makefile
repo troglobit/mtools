@@ -17,7 +17,7 @@ mandir      = $(prefix)/share/man/man8
 # ttcp is currently not part of the distribution because its not tested
 # yet.  Please test and let me know at GitHub so I can include it! :)
 EXEC       := msend mreceive mprobe
-SHARED     := common.o inet.o sock.o
+SHARED     := cap.o common.o inet.o sock.o
 OBJS       := msend.o mreceive.o mprobe.o $(SHARED)
 DEPS       := $(OBJS:.o=.d)
 MANS        = $(addsuffix .8,$(EXEC))
