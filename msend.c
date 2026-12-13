@@ -110,7 +110,7 @@ static void collect(int sd, int timeout)
 
 		replies++;
 		logit("Reply %d from [%s]:%d: %s\n", replies, inet_address(&from, str, sizeof(str)),
-		      ntohs(inet_port(&from)), buf + strlen(REPLY));
+		      inet_port(&from), buf + strlen(REPLY));
 	}
 }
 

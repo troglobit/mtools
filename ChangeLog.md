@@ -24,6 +24,10 @@ All relevant changes are documented in this file.
   after SEC seconds with status 1 if they did not arrive.  For scripts
   that verify multicast forwarding
 
+### Fixes
+- Fix the sender's port in the output of `mreceive`, it was shown with
+  the bytes swapped, e.g. 23569 for 4444
+
 
 [v3.2][] - 2024-12-03
 ---------------------

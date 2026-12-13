@@ -37,11 +37,11 @@ in_port_t inet_port(const inet_addr_t *ina)
 
 	if (ina->ss_family == AF_INET6) {
 		struct sockaddr_in6 *sin6 = (struct sockaddr_in6 *)ina;
-		return sin6->sin6_port;
+		return ntohs(sin6->sin6_port);
 	}
 
 	sin = (struct sockaddr_in *)ina;
-	return sin->sin_port;
+	return ntohs(sin->sin_port);
 }
 
 int inet_parse(inet_addr_t *ina, const char *address, in_port_t port)
