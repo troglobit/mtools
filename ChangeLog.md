@@ -4,7 +4,7 @@ Change Log
 All relevant changes are documented in this file.
 
 
-[v3.3][] - 2026-12-10
+[v3.3][] - 2026-12-13
 ---------------------
 
 New tool, `mprobe`, and options that make `msend` and `mreceive` usable
